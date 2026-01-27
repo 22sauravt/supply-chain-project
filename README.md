@@ -29,6 +29,20 @@ Alternative CLI:
 python run.py demo
 ```
 
+### Visual Dashboard
+
+Launch the web-based dashboard for interactive visualization:
+
+```bash
+python web_app.py
+```
+
+Then open http://localhost:5000 in your browser. The dashboard provides:
+
+- **Assignment Map View** -- Map showing resource/request locations with assignment lines and a detail panel with reasoning and alternatives
+- **Algorithm Comparison View** -- Side-by-side Greedy vs Hungarian results with visual diff and metrics (distance, cost, computation time)
+- **Interactive Scenario Builder** -- Click the map to add resources and requests, then run allocation to see results immediately
+
 ## Architecture
 
 ### Core Components

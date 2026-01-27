@@ -1,12 +1,36 @@
 # Quick Start Guide
 
+## Web App (Visual Dashboard)
+
+```bash
+pip install -r requirements.txt
+python web_app.py
+```
+
+Open the URL printed in the terminal (usually http://localhost:5000). The dashboard has two tabs:
+
+### Truck Simulation
+1. Select **Trucks** mode and click the map to place trucks (up to 7).
+2. Switch to **Deliveries** mode and click the map to place delivery locations.
+3. Click **Run Simulation** to compare Greedy vs Hungarian.
+4. The sidebar shows which truck is assigned to which delivery for each algorithm, total cost, savings, and a side-by-side comparison table.
+5. On the map, orange dashed lines show Greedy assignments and green solid lines show Hungarian assignments.
+6. Click **Clear & Reset** to start over.
+
+### Algorithm Comparison
+1. Pick a pre-built edge-case scenario from the dropdown (e.g. "Northeast Corridor", "Texas Triangle").
+2. Read the problem statement and why Greedy fails for that scenario.
+3. Click **Compare Algorithms** to run both and see per-delivery distance breakdowns, total miles saved, and the diff on the map.
+
+---
+
 ## Installation
 
 ```bash
 pip install -r requirements.txt
 ```
 
-## Run the Demo (1 minute)
+## Run the Demo (CLI)
 
 ```bash
 python run_demo.py
@@ -203,6 +227,9 @@ avathon-project/
 |-- industry_configs.py     # Industry-specific configurations
 |-- demo.py                 # Demo scenarios
 |-- run_demo.py             # Cross-platform demo runner
+|-- web_app.py              # Visual dashboard (Flask)
+|-- templates/
+|   `-- dashboard.html      # Dashboard UI (truck simulation, algorithm comparison)
 |-- README.md               # Full documentation
 |-- QUICKSTART.md           # This file
 |-- TEST_SUMMARY.md         # Test documentation

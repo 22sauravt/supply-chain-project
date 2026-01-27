@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Resource Allocation Engine - Dashboard</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root {
+  --bg: #0f1117;
+  --surface: #1a1d27;
+  --border: #2a2d3a;
+  --text: #e4e4e7;
+  --muted: #9ca3af;
+  --accent: #6366f1;
+  --accent2: #22d3ee;
+  --green: #34d399;
+  --red: #f87171;
+  --orange: #fb923c;
+  --yellow: #fbbf24;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+.header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; align-items: center; gap: 18px; }
+.header h1 { font-size: 18px; font-weight: 600; }
+.header .badge { background: var(--accent); color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 10px; }
+
+/* Tabs */
+.tabs { display: flex; gap: 0; background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 24px; }
+.tab { padding: 12px 20px; cursor: pointer; font-size: 14px; color: var(--muted); border-bottom: 2px solid transparent; transition: .2s; }
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* Layout */
+.view { display: none; height: calc(100vh - 100px); }
+.view.active { display: flex; }
+.sidebar { width: 370px; min-width: 370px; background: var(--surface); border-right: 1px solid var(--border); overflow-y: auto; padding: 16px; }
+.map-container { flex: 1; position: relative; }
+.map-container .map { width: 100%; height: 100%; }
+
+/* Sidebar elements */
+.section-title { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); margin: 16px 0 8px; }
+.section-title:first-child { margin-top: 0; }
+select, button, input { font-family: inherit; font-size: 13px; }
+select { width: 100%; padding: 8px 10px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px; }
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-weight: 500; transition: .15s; }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: #4f46e5; }
+.btn-secondary { background: var(--border); color: var(--text); }
+.btn-secondary:hover { background: #3a3d4a; }
+.btn-danger { background: #991b1b; color: #fca5a5; }
+.btn-danger:hover { background: #7f1d1d; }
+.btn-sm { padding: 5px 10px; font-size: 12px; }
+.btn-block { width: 100%; justify-content: center; }
+
+/* Cards */
+.card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 10px; }
+.card h4 { font-size: 13px; margin-bottom: 6px; }
+.card .value { font-size: 22px; font-weight: 700; }
+.card .label { font-size: 11px; color: var(--muted); }
+
+/* Assignment list */
+.assignment-item { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 6px; cursor: pointer; transition: .15s; }
+.assignment-item:hover { border-color: var(--accent); }
+.assignment-item.highlighted { border-color: var(--accent); background: #1e1b4b; }
+.assignment-item .row { display: flex; justify-content: space-between; align-items: center; }
+.assignment-item .ids { font-weight: 600; font-size: 13px; }
+.assignment-item .score { font-size: 12px; color: var(--green); }
+.assignment-item .reasoning { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+/* Comparison view */
+.compare-container { display: flex; flex: 1; }
+.compare-half { flex: 1; display: flex; flex-direction: column; }
+.compare-half:first-child { border-right: 1px solid var(--border); }
+.compare-header { padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+.compare-header h3 { font-size: 14px; }
+.compare-header .metric { font-size: 13px; font-weight: 600; }
+.compare-map { flex: 1; }
+
+/* Diff badges */
+.diff-same { color: var(--muted); font-size: 11px; }
+.diff-different { color: var(--orange); font-size: 11px; font-weight: 600; }
+
+/* Results table */
+.result-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.result-table th, .result-table td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+.result-table th { color: var(--muted); font-weight: 500; }
+.result-table .highlight { background: #1e1b4b; }
+
+/* Mode toggle buttons */
+.mode-toggle { display: flex; gap: 0; margin-bottom: 12px; border-radius: 6px; overflow: hidden; border: 1px solid var(--border); }
+.mode-btn { flex: 1; padding: 10px; text-align: center; cursor: pointer; font-size: 13px; font-weight: 600; background: var(--bg); color: var(--muted); transition: .15s; border: none; }
+.mode-btn.active { background: var(--accent); color: #fff; }
+.mode-btn:not(.active):hover { background: var(--border); color: var(--text); }
+
+/* Item chips */
+.item-chip { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; margin-bottom: 4px; font-size: 12px; }
+.item-chip .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.item-chip .dot.truck { background: var(--accent); }
+.item-chip .dot.delivery { background: var(--red); }
+.item-chip .remove { margin-left: auto; cursor: pointer; color: var(--muted); font-size: 14px; }
+.item-chip .remove:hover { color: var(--red); }
+.item-list { max-height: 160px; overflow-y: auto; }
+
+/* Status prompt */
+.sim-prompt { font-size: 13px; padding: 10px 12px; border-radius: 6px; margin-bottom: 12px; line-height: 1.4; }
+.sim-prompt.step-trucks { background: #1e1b4b; color: var(--accent2); }
+.sim-prompt.step-deliveries { background: #1c1917; color: var(--orange); }
+.sim-prompt.step-ready { background: #052e16; color: var(--green); }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+/* Legend */
+.legend { position: absolute; bottom: 20px; right: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; z-index: 1000; font-size: 12px; }
+.legend-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.legend-row:last-child { margin-bottom: 0; }
+.legend-icon { width: 12px; height: 12px; border-radius: 50%; }
+.legend-line { width: 20px; height: 0; border-top: 3px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Resource Allocation Engine</h1>
+  <span class="badge">Visual Dashboard</span>
+</div>
+
+<div class="tabs">
+  <div class="tab active" data-view="sim">Truck Simulation</div>
+  <div class="tab" data-view="compare">Algorithm Comparison</div>
+</div>
+
+<!-- ===== VIEW 1: TRUCK SIMULATION (main feature) ===== -->
+<div id="view-sim" class="view active">
+  <div class="sidebar">
+    <div class="section-title">Truck Simulation</div>
+    <div class="sim-prompt step-trucks" id="sim-prompt">
+      Click the map to place trucks (0 / 7 max)
+    </div>
+
+    <div class="mode-toggle">
+      <button class="mode-btn active" id="mode-truck" onclick="setSimMode('truck')">Trucks</button>
+      <button class="mode-btn" id="mode-delivery" onclick="setSimMode('delivery')">Deliveries</button>
+    </div>
+
+    <div class="section-title">Trucks (<span id="sim-truck-count">0</span> / 7)</div>
+    <div class="item-list" id="sim-trucks"></div>
+
+    <div class="section-title">Deliveries (<span id="sim-del-count">0</span>)</div>
+    <div class="item-list" id="sim-deliveries"></div>
+
+    <button class="btn btn-primary btn-block" id="sim-run-btn" onclick="runSimulation()" style="margin-top:14px" disabled>
+      Run Simulation
+    </button>
+    <button class="btn btn-danger btn-block" onclick="clearSimulation()" style="margin-top:6px">Clear &amp; Reset</button>
+
+    <div id="sim-results" style="display:none; margin-top:14px">
+      <div class="section-title">Results</div>
+      <div style="display:flex;gap:8px;margin-bottom:8px">
+        <div class="card" style="flex:1">
+          <div class="label">Greedy Cost</div>
+          <div class="value" id="sim-greedy-cost" style="color:var(--orange)">--</div>
+        </div>
+        <div class="card" style="flex:1">
+          <div class="label">Hungarian Cost</div>
+          <div class="value" id="sim-hungarian-cost" style="color:var(--green)">--</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:8px">
+        <div class="card" style="flex:1">
+          <div class="label">Savings</div>
+          <div class="value" id="sim-savings" style="color:var(--green)">--</div>
+        </div>
+        <div class="card" style="flex:1">
+          <div class="label">Improvement</div>
+          <div class="value" id="sim-pct" style="color:var(--green)">--</div>
+        </div>
+      </div>
+
+      <div class="section-title">Greedy Assignments</div>
+      <div id="sim-greedy-desc" style="font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:10px"></div>
+
+      <div class="section-title">Hungarian Assignments</div>
+      <div id="sim-hungarian-desc" style="font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:10px"></div>
+
+      <div class="section-title">Assignment Comparison</div>
+      <table class="result-table" id="sim-table">
+        <thead><tr><th>Delivery</th><th>Greedy</th><th>Hungarian</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="map-container">
+    <div id="map-sim" class="map"></div>
+    <div class="legend">
+      <div class="legend-row"><div class="legend-icon" style="background:var(--accent)"></div> Truck</div>
+      <div class="legend-row"><div class="legend-icon" style="background:var(--red)"></div> Delivery</div>
+      <div class="legend-row"><div style="width:20px;height:2px;background:var(--orange)"></div> Greedy</div>
+      <div class="legend-row"><div style="width:20px;height:2px;background:var(--green)"></div> Hungarian</div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== VIEW 2: ALGORITHM COMPARISON (edge cases) ===== -->
+<div id="view-compare" class="view">
+  <div class="sidebar">
+    <div class="section-title">Edge Case Scenario</div>
+    <select id="edge-select"></select>
+
+    <div class="section-title">Problem Statement</div>
+    <div id="edge-setup" class="card" style="white-space:pre-line;font-size:12px;line-height:1.6;color:var(--text);border-left:3px solid var(--accent)"></div>
+
+    <div class="section-title">Why Greedy Fails</div>
+    <div id="edge-desc" style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.5"></div>
+
+    <button class="btn btn-primary btn-block" onclick="runEdgeComparison()" style="margin-bottom:14px">Compare Algorithms</button>
+
+    <div id="edge-results" style="display:none">
+      <div class="section-title">Greedy Result</div>
+      <div class="card" style="border-left:3px solid var(--orange)">
+        <div class="label">Total Distance (miles)</div>
+        <div class="value" id="edge-greedy-cost" style="color:var(--orange)">--</div>
+        <div id="edge-greedy-assignments" style="margin-top:8px"></div>
+      </div>
+
+      <div class="section-title">Hungarian Result</div>
+      <div class="card" style="border-left:3px solid var(--green)">
+        <div class="label">Total Distance (miles)</div>
+        <div class="value" id="edge-hungarian-cost" style="color:var(--green)">--</div>
+        <div id="edge-hungarian-assignments" style="margin-top:8px"></div>
+      </div>
+
+      <div class="section-title">Comparison</div>
+      <div style="display:flex;gap:8px;margin-bottom:8px">
+        <div class="card" style="flex:1">
+          <div class="label">Miles Saved</div>
+          <div class="value" id="edge-savings" style="color:var(--green)">--</div>
+        </div>
+        <div class="card" style="flex:1">
+          <div class="label">Improvement</div>
+          <div class="value" id="edge-pct" style="color:var(--green)">--</div>
+        </div>
+      </div>
+
+      <div class="section-title">Per-Delivery Diff</div>
+      <table class="result-table" id="edge-table">
+        <thead><tr><th>Delivery</th><th>Greedy</th><th>Hungarian</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="map-container">
+    <div id="map-edge" class="map"></div>
+    <div class="legend">
+      <div class="legend-row"><div class="legend-icon" style="background:var(--accent)"></div> Truck</div>
+      <div class="legend-row"><div class="legend-icon" style="background:var(--red);border-radius:3px"></div> Delivery</div>
+      <div class="legend-row"><div style="width:20px;border-top:3px dashed var(--orange)"></div> Greedy</div>
+      <div class="legend-row"><div style="width:20px;border-top:3px solid var(--green)"></div> Hungarian</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===========================================================================
+// GLOBALS
+// ===========================================================================
+let edgeCases = {};
+let mapSim, mapEdge;
+let mapLayers = { sim: [], edge: [] };
+
+// Simulation state
+let simMode = 'truck'; // 'truck' or 'delivery'
+let simTrucks = [];
+let simDeliveries = [];
+let truckLetters = 'ABCDEFG';
+let deliveryCounter = 0;
+
+const MAX_TRUCKS = 7;
+
+// ===========================================================================
+// INIT
+// ===========================================================================
+document.addEventListener('DOMContentLoaded', async () => {
+  // Tabs
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById('view-' + tab.dataset.view).classList.add('active');
+      setTimeout(() => {
+        [mapSim, mapEdge].forEach(m => { if (m) m.invalidateSize(); });
+      }, 100);
+    });
+  });
+
+  const tileUrl = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+  const tileAttr = '&copy; OpenStreetMap contributors';
+
+  mapSim = L.map('map-sim').setView([39.8, -98.5], 4);
+  L.tileLayer(tileUrl, {attribution: tileAttr}).addTo(mapSim);
+  mapSim.on('click', onSimMapClick);
+
+  mapEdge = L.map('map-edge').setView([39.8, -98.5], 4);
+  L.tileLayer(tileUrl, {attribution: tileAttr}).addTo(mapEdge);
+
+  const edgeRes = await fetch('/api/edge-cases');
+  edgeCases = await edgeRes.json();
+  populateEdgeCaseSelect();
+});
+
+function populateEdgeCaseSelect() {
+  const sel = document.getElementById('edge-select');
+  sel.innerHTML = '';
+  for (const [key, ec] of Object.entries(edgeCases)) {
+    const opt = document.createElement('option');
+    opt.value = key;
+    opt.textContent = ec.name;
+    sel.appendChild(opt);
+  }
+  function showEdgeCaseInfo(key) {
+    const ec = edgeCases[key];
+    if (!ec) return;
+    document.getElementById('edge-setup').textContent = ec.setup || '';
+    document.getElementById('edge-desc').textContent = ec.description || '';
+  }
+  sel.addEventListener('change', () => showEdgeCaseInfo(sel.value));
+  // Show first info
+  const firstKey = Object.keys(edgeCases)[0];
+  if (firstKey) showEdgeCaseInfo(firstKey);
+}
+
+// ===========================================================================
+// SHARED MARKER/LAYER HELPERS
+// ===========================================================================
+function clearLayers(key) {
+  const m = key === 'sim' ? mapSim : mapEdge;
+  (mapLayers[key] || []).forEach(l => m.removeLayer(l));
+  mapLayers[key] = [];
+}
+
+function truckIcon(label) {
+  const lbl = label || '';
+  return L.divIcon({
+    html: `<div style="display:flex;align-items:center;gap:4px">
+      <div style="width:22px;height:22px;background:#6366f1;border:3px solid #fff;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.5)"></div>
+      ${lbl ? '<span style="font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 3px #000">' + lbl + '</span>' : ''}
+    </div>`,
+    iconSize: [22, 22], iconAnchor: [11, 11], className: ''
+  });
+}
+function deliveryIcon(label) {
+  const lbl = label || '';
+  return L.divIcon({
+    html: `<div style="display:flex;align-items:center;gap:4px">
+      <div style="width:22px;height:22px;background:#f87171;border:3px solid #fff;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.5)"></div>
+      ${lbl ? '<span style="font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 3px #000">' + lbl + '</span>' : ''}
+    </div>`,
+    iconSize: [22, 22], iconAnchor: [11, 11], className: ''
+  });
+}
+function resourceIcon(label) { return truckIcon(label); }
+function requestIcon(label) { return deliveryIcon(label); }
+
+function addMarkers(targetMap, key, resources, requests, showLabels) {
+  resources.forEach(r => {
+    const label = showLabels ? r.id : '';
+    const m = L.marker([r.location.lat, r.location.lng], {icon: resourceIcon(label), zIndexOffset: 1000})
+      .bindTooltip(r.id + ' (' + r.location.name + ')', {direction: 'top'})
+      .addTo(targetMap);
+    mapLayers[key].push(m);
+  });
+  requests.forEach(r => {
+    const label = showLabels ? r.id : '';
+    const m = L.marker([r.location.lat, r.location.lng], {icon: requestIcon(label), zIndexOffset: 1000})
+      .bindTooltip(r.id + ' (' + r.location.name + ')', {direction: 'top'})
+      .addTo(targetMap);
+    mapLayers[key].push(m);
+  });
+}
+
+function addAssignmentLines(targetMap, key, assignments, color, dash) {
+  assignments.forEach(a => {
+    if (!a.resource_location || !a.request_location) return;
+    const line = L.polyline(
+      [[a.resource_location.lat, a.resource_location.lng],
+       [a.request_location.lat, a.request_location.lng]],
+      {color: color || '#34d399', weight: 4, opacity: 0.9, dashArray: dash || null}
+    ).bindTooltip(
+      (a.resource_id || '?') + ' -> ' + a.request_id +
+      (a.cost != null ? ' (' + a.cost + ')' : (a.total_score != null ? ' (' + a.total_score + ')' : '')),
+      {sticky: true}
+    ).addTo(targetMap);
+    mapLayers[key].push(line);
+  });
+}
+
+function fitBounds(targetMap, points) {
+  if (points.length > 0) {
+    targetMap.fitBounds(L.latLngBounds(points).pad(0.15));
+  }
+}
+
+// ===========================================================================
+// TRUCK SIMULATION
+// ===========================================================================
+function setSimMode(mode) {
+  simMode = mode;
+  document.getElementById('mode-truck').classList.toggle('active', mode === 'truck');
+  document.getElementById('mode-delivery').classList.toggle('active', mode === 'delivery');
+  updateSimPrompt();
+}
+
+function onSimMapClick(e) {
+  if (simMode === 'truck') {
+    if (simTrucks.length >= MAX_TRUCKS) return;
+    const letter = truckLetters[simTrucks.length];
+    simTrucks.push({
+      id: 'Truck-' + letter,
+      name: 'Truck-' + letter,
+      lat: e.latlng.lat,
+      lng: e.latlng.lng,
+      capabilities: { type: 'cargo' },
+    });
+  } else {
+    deliveryCounter++;
+    simDeliveries.push({
+      id: 'Delivery-' + deliveryCounter,
+      name: 'Delivery-' + deliveryCounter,
+      lat: e.latlng.lat,
+      lng: e.latlng.lng,
+      time_slot: 'FRI_AM',
+      requirements: { type: 'cargo' },
+    });
+  }
+  refreshSimUI();
+}
+
+function removeSimItem(type, idx) {
+  if (type === 'truck') simTrucks.splice(idx, 1);
+  else simDeliveries.splice(idx, 1);
+  refreshSimUI();
+}
+
+function clearSimulation() {
+  simTrucks = [];
+  simDeliveries = [];
+  deliveryCounter = 0;
+  document.getElementById('sim-results').style.display = 'none';
+  refreshSimUI();
+}
+
+function updateSimPrompt() {
+  const el = document.getElementById('sim-prompt');
+  const canRun = simTrucks.length > 0 && simDeliveries.length > 0;
+
+  if (canRun) {
+    el.className = 'sim-prompt step-ready';
+    el.textContent = 'Ready! Click "Run Simulation" to compare Greedy vs Hungarian.';
+  } else if (simMode === 'truck') {
+    el.className = 'sim-prompt step-trucks';
+    if (simTrucks.length >= MAX_TRUCKS) {
+      el.textContent = 'Max trucks placed. Switch to Deliveries to add drop-off points.';
+    } else {
+      el.textContent = 'Click the map to place trucks (' + simTrucks.length + ' / ' + MAX_TRUCKS + ' max)';
+    }
+  } else {
+    el.className = 'sim-prompt step-deliveries';
+    if (simTrucks.length === 0) {
+      el.textContent = 'Place at least one truck first, then add deliveries.';
+    } else if (simDeliveries.length === 0) {
+      el.textContent = 'Click the map to place delivery locations.';
+    } else {
+      el.textContent = 'Click to add more deliveries, or hit "Run Simulation". (' + simDeliveries.length + ' placed)';
+    }
+  }
+}
+
+function refreshSimUI() {
+  document.getElementById('sim-truck-count').textContent = simTrucks.length;
+  document.getElementById('sim-del-count').textContent = simDeliveries.length;
+
+  // Enable/disable run button
+  const canRun = simTrucks.length > 0 && simDeliveries.length > 0;
+  document.getElementById('sim-run-btn').disabled = !canRun;
+
+  // Truck list
+  const truckList = document.getElementById('sim-trucks');
+  truckList.innerHTML = '';
+  simTrucks.forEach((t, i) => {
+    truckList.innerHTML += `<div class="item-chip">
+      <div class="dot truck"></div>
+      <span>${t.id} (${t.lat.toFixed(2)}, ${t.lng.toFixed(2)})</span>
+      <span class="remove" onclick="removeSimItem('truck',${i})">&times;</span>
+    </div>`;
+  });
+
+  // Delivery list
+  const delList = document.getElementById('sim-deliveries');
+  delList.innerHTML = '';
+  simDeliveries.forEach((d, i) => {
+    delList.innerHTML += `<div class="item-chip">
+      <div class="dot delivery"></div>
+      <span>${d.id} (${d.lat.toFixed(2)}, ${d.lng.toFixed(2)})</span>
+      <span class="remove" onclick="removeSimItem('delivery',${i})">&times;</span>
+    </div>`;
+  });
+
+  // Redraw map markers
+  clearLayers('sim');
+  simTrucks.forEach(t => {
+    const m = L.marker([t.lat, t.lng], {icon: truckIcon()})
+      .bindTooltip(t.id, {direction: 'top', permanent: true, className: ''})
+      .addTo(mapSim);
+    mapLayers.sim.push(m);
+  });
+  simDeliveries.forEach(d => {
+    const m = L.marker([d.lat, d.lng], {icon: deliveryIcon()})
+      .bindTooltip(d.id, {direction: 'top', permanent: true, className: ''})
+      .addTo(mapSim);
+    mapLayers.sim.push(m);
+  });
+
+  updateSimPrompt();
+}
+
+async function runSimulation() {
+  if (simTrucks.length === 0 || simDeliveries.length === 0) return;
+
+  const res = await fetch('/api/compare', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      resources: simTrucks,
+      requests: simDeliveries,
+    })
+  });
+  const data = await res.json();
+
+  // Clear old lines (keep marker count)
+  const markerCount = simTrucks.length + simDeliveries.length;
+  while (mapLayers.sim.length > markerCount) {
+    mapSim.removeLayer(mapLayers.sim.pop());
+  }
+
+  // Draw greedy lines (orange dashed)
+  addAssignmentLines(mapSim, 'sim', data.greedy.assignments, '#fb923c', '8,6');
+  // Draw hungarian lines (green solid)
+  addAssignmentLines(mapSim, 'sim', data.hungarian.assignments, '#34d399', null);
+
+  // Fit map
+  const pts = [];
+  simTrucks.forEach(t => pts.push([t.lat, t.lng]));
+  simDeliveries.forEach(d => pts.push([d.lat, d.lng]));
+  fitBounds(mapSim, pts);
+
+  // Results panel
+  document.getElementById('sim-results').style.display = 'block';
+  document.getElementById('sim-greedy-cost').textContent =
+    data.greedy.total_cost != null ? data.greedy.total_cost.toFixed(1) : '--';
+  document.getElementById('sim-hungarian-cost').textContent =
+    data.hungarian.total_cost != null ? data.hungarian.total_cost.toFixed(1) : '--';
+  document.getElementById('sim-savings').textContent =
+    data.savings != null ? data.savings.toFixed(1) : '--';
+  document.getElementById('sim-pct').textContent =
+    data.savings_pct != null ? data.savings_pct.toFixed(1) + '%' : '--';
+
+  // Assignment descriptions
+  const gDesc = data.greedy.assignments.map(a =>
+    (a.resource_id || 'None') + ' \u2192 ' + a.request_id
+  ).join('<br>');
+  document.getElementById('sim-greedy-desc').innerHTML = gDesc;
+
+  const hDesc = data.hungarian.assignments.map(a =>
+    (a.resource_id || 'None') + ' \u2192 ' + a.request_id
+  ).join('<br>');
+  document.getElementById('sim-hungarian-desc').innerHTML = hDesc;
+
+  // Comparison table
+  const tbody = document.querySelector('#sim-table tbody');
+  tbody.innerHTML = '';
+  const gA = data.greedy.assignments;
+  const hA = data.hungarian.assignments;
+  for (let i = 0; i < gA.length; i++) {
+    const g = gA[i], h = hA[i];
+    const same = g.resource_id === h.resource_id;
+    const tr = document.createElement('tr');
+    if (!same) tr.className = 'highlight';
+    tr.innerHTML = `
+      <td>${g.request_id}</td>
+      <td>${g.resource_id || 'None'}${g.cost != null ? ' (' + g.cost.toFixed(1) + ')' : ''}</td>
+      <td>${h.resource_id || 'None'}${h.cost != null ? ' (' + h.cost.toFixed(1) + ')' : ''}</td>
+      <td><span class="${same ? 'diff-same' : 'diff-different'}">${same ? 'Same' : 'Diff'}</span></td>
+    `;
+    tbody.appendChild(tr);
+  }
+}
+
+// ===========================================================================
+// VIEW 2: ALGORITHM COMPARISON (edge cases)
+// ===========================================================================
+async function runEdgeComparison() {
+  const key = document.getElementById('edge-select').value;
+  if (!key) return;
+
+  const res = await fetch('/api/compare-edge', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({edge_case: key})
+  });
+  const data = await res.json();
+
+  clearLayers('edge');
+
+  // Add markers with labels
+  addMarkers(mapEdge, 'edge', data.resources, data.requests, true);
+
+  // Draw greedy lines (orange dashed, thick)
+  addAssignmentLines(mapEdge, 'edge', data.greedy.assignments, '#fb923c', '10,8');
+  // Draw hungarian lines (green solid, thick)
+  addAssignmentLines(mapEdge, 'edge', data.hungarian.assignments, '#34d399', null);
+
+  // Fit map to all points
+  const pts = [];
+  data.resources.forEach(r => pts.push([r.location.lat, r.location.lng]));
+  data.requests.forEach(r => pts.push([r.location.lat, r.location.lng]));
+  fitBounds(mapEdge, pts);
+
+  // Show results
+  document.getElementById('edge-results').style.display = 'block';
+  document.getElementById('edge-greedy-cost').textContent =
+    data.greedy.total_cost != null ? data.greedy.total_cost.toFixed(1) : '--';
+  document.getElementById('edge-hungarian-cost').textContent =
+    data.hungarian.total_cost != null ? data.hungarian.total_cost.toFixed(1) : '--';
+  document.getElementById('edge-savings').textContent =
+    data.savings != null ? data.savings.toFixed(1) : '--';
+  document.getElementById('edge-pct').textContent =
+    data.savings_pct != null ? data.savings_pct.toFixed(1) + '%' : '--';
+
+  // Per-algorithm assignment breakdown
+  const gAssignEl = document.getElementById('edge-greedy-assignments');
+  gAssignEl.innerHTML = '';
+  data.greedy.assignments.forEach((a, i) => {
+    const dist = data.greedy.distances[i];
+    gAssignEl.innerHTML += '<div style="font-size:12px;color:var(--muted);padding:2px 0">' +
+      (a.resource_id || 'None') + ' &rarr; ' + a.request_id +
+      (dist != null ? ' <span style="color:var(--orange)">(' + dist + ' mi)</span>' : '') +
+      '</div>';
+  });
+
+  const hAssignEl = document.getElementById('edge-hungarian-assignments');
+  hAssignEl.innerHTML = '';
+  data.hungarian.assignments.forEach((a, i) => {
+    const dist = data.hungarian.distances[i];
+    hAssignEl.innerHTML += '<div style="font-size:12px;color:var(--muted);padding:2px 0">' +
+      (a.resource_id || 'None') + ' &rarr; ' + a.request_id +
+      (dist != null ? ' <span style="color:var(--green)">(' + dist + ' mi)</span>' : '') +
+      '</div>';
+  });
+
+  // Diff table
+  const tbody = document.querySelector('#edge-table tbody');
+  tbody.innerHTML = '';
+  const gA = data.greedy.assignments;
+  const hA = data.hungarian.assignments;
+  for (let i = 0; i < gA.length; i++) {
+    const g = gA[i], h = hA[i];
+    const same = g.resource_id === h.resource_id;
+    const tr = document.createElement('tr');
+    if (!same) tr.className = 'highlight';
+    tr.innerHTML =
+      '<td>' + g.request_id + '</td>' +
+      '<td>' + (g.resource_id || 'None') + (g.cost != null ? ' (' + g.cost.toFixed(1) + ')' : '') + '</td>' +
+      '<td>' + (h.resource_id || 'None') + (h.cost != null ? ' (' + h.cost.toFixed(1) + ')' : '') + '</td>' +
+      '<td><span class="' + (same ? 'diff-same' : 'diff-different') + '">' + (same ? 'Same' : 'Different') + '</span></td>';
+    tbody.appendChild(tr);
+  }
+}
+</script>
+</body>
+</html>
